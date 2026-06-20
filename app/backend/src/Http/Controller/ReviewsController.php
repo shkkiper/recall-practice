@@ -66,6 +66,7 @@ final readonly class ReviewsController
         }
 
         $review = $card->grade($grade, $this->now);
+        $this->cards->save($card);
 
         // TODO: повторение пока не доделано. Оценка сохраняется, но карточка не
         // сохраняется с новым интервалом и датой, поэтому не уходит из очереди

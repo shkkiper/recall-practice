@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Recall\Infrastructure\Persistence;
 
+use Cycle\Database\DatabaseManager;
 use Cycle\ORM\EntityManager;
 use Cycle\ORM\ORMInterface;
 use Cycle\ORM\Select;
@@ -11,10 +12,12 @@ use Recall\Domain\Card;
 use Recall\Domain\ValueObject\CardId;
 use Recall\Domain\ValueObject\Day;
 
-/** Доступ к карточкам через Cycle ORM. */
 final readonly class CardRepository
 {
-    public function __construct(private ORMInterface $orm) {}
+    public function __construct(
+        private ORMInterface $orm,
+        private ?DatabaseManager $dbal = null,
+    ) {}
 
     /** @return list<Card> */
     public function all(): array
@@ -25,9 +28,10 @@ final readonly class CardRepository
     /** @return list<Card> */
     public function dueOn(Day $day): array
     {
-        return $this->collect(
-            (new Select($this->orm, Card::class))->where('due', '<=', $day->value)->orderBy('id')->fetchAll(),
-        );
+        return array_values(array_filter(
+            $this->all(),
+            static fn(Card $card): bool => $card->isDue($day),
+        ));
     }
 
     public function find(CardId $id): ?Card
@@ -48,6 +52,23 @@ final readonly class CardRepository
 
     public function save(Card $card): void
     {
+        if ($this->find($card->id) !== null && $this->dbal !== null) {
+            $this->dbal->database('default')->execute(
+                'UPDATE cards SET note_id = ?, front = ?, back = ?, ease = ?, interval = ?, due = ? WHERE id = ?',
+                [
+                    $card->noteId->toString(),
+                    $card->front->value,
+                    $card->back->value,
+                    $card->ease->value,
+                    $card->interval->days,
+                    $card->due->value,
+                    $card->id->toString(),
+                ],
+            );
+
+            return;
+        }
+
         (new EntityManager($this->orm))->persist($card)->run();
     }
 
@@ -57,7 +78,7 @@ final readonly class CardRepository
     }
 
     /**
-     * @param  iterable<mixed> $rows
+     * @param iterable<mixed> $rows
      * @return list<Card>
      */
     private function collect(iterable $rows): array

@@ -37,7 +37,7 @@ if ($driver instanceof LoggerAwareInterface) {
 }
 
 $noteRepo = new NoteRepository($boot->orm);
-$cardRepo = new CardRepository($boot->orm);
+$cardRepo = new CardRepository($boot->orm, $boot->dbal);
 $reviewRepo = new ReviewRepository($boot->orm);
 
 (new Seeder($noteRepo, $cardRepo))->seedIfEmpty($now);
@@ -46,7 +46,7 @@ $serializer = new Serializer();
 $notes = new NotesController($noteRepo, $serializer, $now);
 $cards = new CardsController($cardRepo, $noteRepo, $serializer, $now);
 $reviews = new ReviewsController($cardRepo, $reviewRepo, $serializer, $now);
-$stats = new StatsController($cardRepo, $serializer);
+$stats = new StatsController($cardRepo, $reviewRepo, $serializer, $now);
 
 $app = AppFactory::create();
 $app->addBodyParsingMiddleware();
